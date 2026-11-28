@@ -43,6 +43,7 @@ from common import index_audio
 from dl_data import CLASSES
 from dl_metrics import grouped_bootstrap, metrics
 from features import load_mono
+from ssl_models import SSLScorer, ckpt_arch
 
 K = len(CLASSES)
 SR = 16000
@@ -173,6 +174,20 @@ def main():
             if not os.path.exists(os.path.join(d, "test_metrics.json")) or not os.path.exists(ck_path):
                 continue
             ck = torch.load(ck_path, weights_only=False, map_location="cpu")
+            if ckpt_arch(ck) != "ast":  # Whisper / WavLM checkpoint of ssl_finetune.py: raw waveform in
+                sc = SSLScorer(ck, dev)
+                system = pat.split("_s*")[0]
+                for v in VARIANTS:
+                    p = sc.probs([waves[v][i] for i in te])
+                    preds.setdefault((system, v), []).append(p.argmax(1))
+                    rows_pred.append(pd.DataFrame({"run": os.path.basename(d), "system": system, "variant": v,
+                                                   "filename": info.filename.values[te], "y": yte, "group": gte,
+                                                   "pred": p.argmax(1), "p_max": p.max(1)}))
+                print(f"{os.path.basename(d)} ({ck['arch']}) scored on {len(te)} test clips x {len(VARIANTS)} variants ({time.time() - t0:.0f}s)", flush=True)
+                del sc
+                if dev.type == "cuda":
+                    torch.cuda.empty_cache()
+                continue
             _, ast = load_ast()  # fresh pretrained weights for every checkpoint (ASTTop shares modules with ast)
             k = ck["freeze_k"]
             top = ASTTop(ast, k, K)

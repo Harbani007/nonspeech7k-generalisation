@@ -35,6 +35,8 @@ SYSTEMS = [  # (label, run-folder glob relative to runs, role)
     ("AST-FT recording-adversarial", "ast_ftadv_{p}_standard_s*", "EXPLORATORY: CE + gradient-reversal recording adversary"),
     ("AST-FT ordinary (waveform input)", "ast_wv_{p}_standard_s*", "control for background swap"),
     ("AST-FT background-swap", "ast_bgs_{p}_standard_s*", "CE + background-swap augmentation"),
+    ("Whisper-small FT", "whisper_ft_{p}_standard_s*", "speech-pretrained encoder (ssl_finetune.py)"),
+    ("WavLM Base+ FT", "wavlm_ft_{p}_standard_s*", "speech-pretrained encoder (ssl_finetune.py)"),
 ]
 AST4 = ["AST-FT ordinary", "AST-FT source-balanced", "AST-FT cross-source contrastive", "AST-FT combined"]
 
@@ -101,6 +103,9 @@ def main():
              ("AST frozen + linear head", "AST-FT ordinary", "fine-tuned - frozen (AST, same 4 s input)"),
              ("AST-FT ordinary", "AST-FT recording-adversarial", "EXPLORATORY adversarial - ordinary"),
              ("AST-FT ordinary (waveform input)", "AST-FT background-swap", "background-swap - ordinary (same waveform inputs)"),
+             ("AST-FT ordinary", "Whisper-small FT", "Whisper-small - AST-FT (H1)"),
+             ("AST-FT ordinary", "WavLM Base+ FT", "WavLM Base+ - AST-FT (H1)"),
+             ("Whisper-small FT", "WavLM Base+ FT", "WavLM Base+ - Whisper-small"),
              ("CNN (scratch)", "AST-FT ordinary", "AST-FT - CNN"),
              ("CNN (scratch)", "CNN (scratch), source-balanced", "source-balanced - standard (CNN)"),
              ("Structure + LR", "CNN (scratch)", "CNN - structure LR")]
@@ -319,10 +324,13 @@ def ast_2x2(a, preds_cache):
     # source-clustering diagnostic (dl_metrics.source_nn_rate): test partition only, same-class reference pool,
     # self excluded, duplicates count as the same source. Frozen AST (pretrained encoder, untouched) is the reference.
     rows = []
-    systems9 = ["AST frozen + linear head"] + AST4 + ["AST-FT recording-adversarial"]
+    systems9 = ["AST frozen + linear head"] + AST4 + ["AST-FT recording-adversarial", "Whisper-small FT", "WavLM Base+ FT"]
     pats9 = dict(pats, **{"AST frozen + linear head": "ast_frozen_source_disjoint_standard_s*",
-                          "AST-FT recording-adversarial": "ast_ftadv_source_disjoint_standard_s*"})
-    cols9 = dict(cols, **{"AST frozen + linear head": "#999999", "AST-FT recording-adversarial": "#DD8452"})
+                          "AST-FT recording-adversarial": "ast_ftadv_source_disjoint_standard_s*",
+                          "Whisper-small FT": "whisper_ft_source_disjoint_standard_s*",
+                          "WavLM Base+ FT": "wavlm_ft_source_disjoint_standard_s*"})
+    cols9 = dict(cols, **{"AST frozen + linear head": "#999999", "AST-FT recording-adversarial": "#DD8452",
+                          "Whisper-small FT": "#8172B3", "WavLM Base+ FT": "#937860"})
     for s in systems9:
         for d in sorted(glob.glob(os.path.join(a.runs, pats9[s]))):
             e = os.path.join(d, "test_embeddings.npy")

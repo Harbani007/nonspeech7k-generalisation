@@ -3,6 +3,18 @@
 Read this first in a new session, then **docs/ai/NEXT_PLAN.md** (what to do next, in order). Then `professor_demo/RESEARCH_STUDY_GUIDE.md` (START HERE, Ch. 13, professor section),
 `RESULTS.md` sections 7-8, `docs/PREREGISTRATION.md`, `docs/NOVELTY_AUDIT.md`.
 
+## Phase 3 status (branch feature/speech-models, 28 Nov 2026) — read this block first
+Question: **which pretraining makes a model listen to the vocalisation rather than the recording around it?** Whisper-small encoder and
+WavLM Base+ (speech-pretrained) vs the AST already trained, same protocol, same background tests, recording-disjoint split.
+- Phase 0 (test-time swap) is DONE, per the user (28 Nov): DETECTED BUT SMALL, +0.051 at 20 dB and +0.031 at 30 dB (AST). The result files are not in this
+  branch. Phase 2 (background-swap training) is SKIPPED. GPU = the college A100 server (instructions: `server/SPEECH_MODELS_RUN.md`), not Colab.
+- Pre-registered before any result: `docs/PREREGISTRATION_SPEECH_MODELS.md` (commit 4501da8). H1 accuracy, H2 (primary) background-only macro-F1 at 20 dB
+  edge-fixed, H3 same at 30 dB, H4 swap delta; decision = 95% recording-level bootstrap CI excludes 0.
+- Code written and smoke-tested on the laptop (CPU): `ssl_models.py`, `ssl_finetune.py`, model-agnostic `background_probe.py` / `swap_probe.py` (AST commands
+  unchanged), `compare_models.py`, `dl_report.py` rows, `run_gpu_speech.sh`, `run_gpu_speech_analysis.sh`, `server/`.
+- **No Whisper/WavLM result exists yet.** Next: push the branch (the user pushes), run `server/SPEECH_MODELS_RUN.md`, bring back `speech_results.zip`.
+- The final comparison table (CNN, AST variants, Whisper, WavLM: accuracy, macro-F1, background reliance) goes into this block when the results are back.
+
 ## Research question (changed 19 Nov 2026)
 **Current:** what do the trained models rely on: the vocalisation, or the recording background around it?
 Next experiment (highest priority, approved): test-time background swap on the existing AST checkpoints,

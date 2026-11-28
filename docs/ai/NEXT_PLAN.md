@@ -33,6 +33,10 @@ Done when: 3 seeds x {standard, source-balanced} finished; report the table with
 ## Phase 2: background-swap experiment (Colab, about 2 h): `colab/BGSWAP_RUN.md`
 Gate first (30 dB probe). Pre-registered in `docs/PREREGISTRATION_BGSWAP.md`.
 
+## Phase 3 status (28 Nov 2026): coded and smoke-tested on the laptop; waiting for the server run
+Phase 0 done (detected but small, per the user); Phase 2 skipped; GPU = college A100 (`server/SPEECH_MODELS_RUN.md`). Pre-registration
+`docs/PREREGISTRATION_SPEECH_MODELS.md`. BEATs and whisper-medium stay optional, after the main table exists. Stop rule unchanged.
+
 ## Phase 3: advanced models to "one-up" AST (new code, about 3-4 h coding + 2-3 h Colab)
 Research question, and the reason this is more than a bigger model:
 **Do models pretrained on human SPEECH understand human NON-speech vocalisations better than a general-audio model,
