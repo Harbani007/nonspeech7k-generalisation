@@ -72,7 +72,7 @@ Demo notebooks (`professor_demo/LIVE_*.ipynb`) need trained checkpoints under `.
 checkpoints are too large). The `*_executed.ipynb` copies show all outputs without rerunning.
 
 ## Rules (from the user)
-- Commits under the user's identity, no co-author or Claude lines. Never push; the user pushes. Branch + PR, never commit to main directly.
+- Commits under the user's identity, no co-author lines and no AI-assistant names in commits or files. Never push; the user pushes. Branch + PR, never commit to main directly.
 - Never tune on the test set; lambda=0.5, tau=0.1 fixed a priori. Report null results. Never claim the loss is novel.
 - Source reuse is documented in the original paper (chunking); claim quantification, not discovery.
 
