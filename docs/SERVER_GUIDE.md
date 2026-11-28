@@ -1,6 +1,6 @@
 # How to run the project on the college GPU server (JupyterLab) yourself
 
-Written for Harbani and Ina: everything Claude did on the A100 on 28 Nov 2026, step by step, so you can do it alone.
+Written for Harbani and Ina: everything that was run on the A100 on 28 Nov 2026, step by step, so you can do it alone.
 
 ## 0. What the server is
 - A JupyterLab page at `http://172.16.224.131:1003` (college network). Behind it: a Linux container with an
