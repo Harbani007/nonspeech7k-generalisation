@@ -765,6 +765,49 @@ What it means:
 4. Source-balanced models score slightly lower on background-only audio (0.27 vs 0.30). That fits less use of context,
    but it's not tested statistically; treat it as a lead, not a finding.
 
+> **Update 29 Nov:** the numbers above were measured with masks that leaked about 10 ms of vocalisation at the clip edges.
+> The final, corrected numbers (all models, 20 and 30 dB) are in Chapter 14. The 30 dB question is answered there: the
+> leftover score falls (AST 0.31 -> 0.20) but stays above chance (0.12), so it is partly residue and partly context.
+
+---
+
+# CHAPTER 14 — FINAL EXPERIMENTS: BACKGROUND SWAP AND SPEECH MODELS (beginner version) ✅ VERIFIED
+
+Evidence: `docs/results/speech_models/SUMMARY.md` (all numbers below come from there). Run on the college A100 server, 29 Nov.
+
+## 14.1 The background-swap test
+**Idea:** take the vocalisation (the cough, the laugh) out of one test clip and paste it onto the background of *another*
+test recording, at matched loudness. Do it twice: once onto a background from the **same** class, once onto backgrounds
+from **other** classes. If the model only listened to the vocalisation, both versions would be recognised equally well.
+
+**Result (AST, ordinary):** recall is higher on a same-class background by **+0.051 [+0.030, +0.077]** (20 dB masks) and
+**+0.031 [+0.011, +0.052]** (30 dB). So the background matters, but only a little. We had decided in advance that a
+"strong" effect needs at least 0.05 at both cuts; it reached that at 20 dB only, so the verdict is "detected but small".
+
+## 14.2 Do speech-trained models listen differently?
+AST was pretrained on general sounds (AudioSet). We trained two models that were pretrained on **human speech**:
+- **Whisper-small** (the encoder of the speech-recognition model, trained on 680,000 hours of web audio);
+- **WavLM Base+** (self-supervised on 94,000 hours of speech).
+
+Same 1,355 training clips, same 4 short epochs, same learning rate, 3 seeds each. The four tests were written down
+before any run (`docs/PREREGISTRATION_SPEECH_MODELS.md`); a difference counts only if its 95% interval excludes zero.
+
+| Test (model minus AST) | Whisper-small | WavLM Base+ |
+|---|---|---|
+| H1 accuracy (macro-F1) | -0.001 [-0.037, +0.033]: **no difference** | -0.228 [-0.276, -0.188]: **much worse** |
+| H2 (main test) score with vocalisation removed, 20 dB | -0.059 [-0.098, -0.008]: **lower (supported)** | -0.133 [-0.170, -0.091]: lower |
+| H3 same at 30 dB | -0.057 [-0.095, -0.009]: lower | -0.079 [-0.113, -0.037]: lower |
+| H4 background-swap effect | +0.000 [-0.024, +0.023]: **no difference** | -0.027 [-0.060, +0.001]: no difference |
+
+**How to say it:** Whisper is exactly as accurate as AST, but when we cut the vocalisation out it can guess the class
+less well from the leftover audio, so it seems to rely a little less on the recording. The swap test does *not* show
+this, so I say it carefully. WavLM also scores lower without the vocalisation, but only because it is worse at
+everything (macro-F1 0.587): with our small, untuned budget it did not learn the task well. That is a fact about our
+protocol, not proof that WavLM is a bad model.
+
+**Limits to say first:** 3 seeds; one learning rate for all models (not tuned); Whisper's web training data might overlap
+with Nonspeech7k's web sources (cannot be checked); Whisper's H2 interval ends close to zero (-0.008).
+
 ---
 
 # WHAT I CAN CONFIDENTLY TELL MY PROFESSOR TOMORROW
@@ -787,6 +830,10 @@ What it means:
 7. Fine-tuned AST embeddings still cluster by recording: a test clip's nearest same-class neighbour is from its own
    recording 70-72% of the time vs 7.6% chance, and the contrastive loss did not change this. That explains *why* it did not
    help, and it is itself a finding about how strongly recording identity is encoded.
+8. Background swap (pre-registered): a same-class background raises AST recall by +0.051 [+0.030, +0.077] over a
+   different-class one: the background matters, but only a little (Chapter 14).
+9. Whisper-small matches AST in accuracy (0.814 vs 0.816) and scores lower with the vocalisation removed
+   (-0.059 [-0.098, -0.008]); the swap test shows no difference. WavLM is much less accurate under our budget (Chapter 14).
 
 ## 2. Evidence files
 | Claim | File |
@@ -842,6 +889,7 @@ weights changing) and the logged AST gradient evidence.
 
 | When | What changed | Why | New evidence | Study next |
 |---|---|---|---|---|
+| 2026-11-29 | Added Ch. 14 (swap test, Whisper/WavLM), findings 8-9, corrected-mask note in Ch. 13 | Final GPU results back | `docs/results/speech_models/` (SUMMARY.md, compare.log); tests (51 pass) | Ch. 14 |
 | 2026-11-18 23:30 | Replaced START HERE; added Ch. 13 and the professor section; banners on stale chapters | AST fine-tuning + contrastive loss implemented; website numbers corrected | `website_holdout_recordings.csv`, `smoke_contrastive_real.txt`, tests (23 pass) | Ch. 13 |
 | 2026-11-18 21:08 | Exp 6 progress check | Keep guide current | `train.log` now at epoch 9: val macro-F1 0.644 at epoch 7 (best so far), val loss swings 1.10→2.80→1.19 (noisy); still no test result | Why val loss is noisy with 1,024-draw epochs |
 | 2026-11-18 21:05 | Created guide from repo audit | Professor meeting tomorrow | Read results/*.txt, v3 CSVs, `train_cnn.py`, `dl_data.py`, `sources.py`; `train.log` at epoch 4 (val macro-F1 0.464); `best.pt` updated 21:00 | Ch. 3, 5; Exp 4 numbers; the "honesty box" at the top |

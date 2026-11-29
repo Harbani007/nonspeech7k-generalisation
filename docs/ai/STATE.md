@@ -40,6 +40,9 @@ WavLM Base+ (speech-pretrained) vs the AST already trained, same protocol, same 
   budget (WavLM's low accuracy is a result of this protocol, not of the model); background-only score cannot separate context from
   faint vocalisation residue; Whisper H2 CI ends at -0.008; Whisper's web pretraining may overlap the test audio (unmeasurable);
   input handling differs (Whisper 30 s padded, WavLM 4 s wave, AST 4 s fbank). Deviations: see the pre-registration.
+- **Phase 4 (write-up) DONE 29 Nov:** report (`report/ML_Lab_Project_Report.pdf`, new 7.5 edge-fixed probe + swap, 7.6 speech
+  models), slides (18, final), study guide Ch. 14. Rebuild: `report/compute_metrics.py --gpu-runs <unzipped runs_k0_pc200>`, then
+  `make_lab_report.py` and `make_presentation.py`. Checkpoints (best.pt, 21 runs) downloaded to the laptop Downloads folder as tars.
 
 ## Research question (changed 19 Nov 2026)
 **Current:** what do the trained models rely on: the vocalisation, or the recording background around it?

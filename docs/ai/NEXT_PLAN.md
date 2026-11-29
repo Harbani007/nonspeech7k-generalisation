@@ -36,7 +36,8 @@ Gate first (30 dB probe). Pre-registered in `docs/PREREGISTRATION_BGSWAP.md`.
 ## Phase 3 status (29 Nov 2026): DONE, results in `docs/results/speech_models/SUMMARY.md` and the STATE.md Phase 3 block
 Whisper-small and WavLM Base+, 3 seeds each, same split, both probes at 20/30 dB and the swap probe for every system. Whisper = AST on
 accuracy, lower background-only score (H2/H3 supported), swap delta no different (H4 null); WavLM much less accurate under this
-protocol. Next: Phase 4 write-up (report and slides). BEATs and whisper-medium stay optional and exploratory.
+protocol. Phase 4 write-up DONE 29 Nov (report, slides, study guide). Stop rule met. BEATs and whisper-medium
+stay optional and exploratory.
 
 ## Phase 3: advanced models to "one-up" AST (new code, about 3-4 h coding + 2-3 h Colab)
 Research question, and the reason this is more than a bigger model:

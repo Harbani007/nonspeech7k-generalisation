@@ -86,7 +86,8 @@ def build_tables(R, T):
                       "precision": [("n/a" if pd.isna(v) else round(v, 3)) for v in m.macro_precision],
                       "recall": m.macro_recall.round(3), "F1 (macro)": m.macro_f1.round(3), "seeds": m.seeds})
     tabs["models"] = table_png(d, os.path.join(T, "t_models.png"), [3.0, 1, 1, 1, 1, 0.7], fontsize=10.5,
-                               highlight_rows=[len(d) - 1, len(d) - 3])
+                               highlight_rows=[i for i, n in enumerate(d.model) if n in ("AST fine-tuned: combined",
+                                                                                          "Whisper-small fine-tuned (GPU)")])
 
     def eff(path):
         e = pd.read_csv(path).set_index("quantity")
@@ -111,10 +112,40 @@ def build_tables(R, T):
                       "CI width: per clip vs per recording": [f"{a:.3f} vs {b:.3f}" for a, b in zip(e.ci_width_clip_bootstrap, e.ci_width_source_bootstrap)]})
     tabs["err"] = table_png(d, os.path.join(T, "t_err.png"), [1.5, 1.4, 1.4, 1.9, 2.2])
 
-    d = pd.DataFrame([["full clip", "0.788", "0.784"], ["vocalisation only", "0.732", "0.744"],
-                      ["same amount cut at random (control)", "0.671", "0.655"], ["vocalisation REMOVED", "0.304", "0.277"],
-                      ["chance level", "<= 0.16", "<= 0.16"]], columns=["audio given to the model", "AST ordinary", "AST combined"])
-    tabs["bg"] = table_png(d, os.path.join(T, "t_bg.png"), [3.4, 1.2, 1.2], highlight_rows=[3])
+    # edge-fixed background probe and background swap of the GPU server run (docs/results/speech_models)
+    SP = os.path.join(REPO, "docs", "results", "speech_models")
+    sysn = [("ast_ft_source_disjoint_standard", "AST"), ("whisper_ft_source_disjoint_standard", "Whisper-small"),
+            ("wavlm_ft_source_disjoint_standard", "WavLM Base+")]
+    b20 = pd.read_csv(os.path.join(SP, "background_probe_db20_edgefix_results.csv")).set_index(["system", "variant"])
+    b30 = pd.read_csv(os.path.join(SP, "background_probe_db30_edgefix_results.csv")).set_index(["system", "variant"])
+    rows = []
+    for lab, tab, v in [("full clip (20 dB subset)", b20, "full"), ("vocalisation only", b20, "foreground"),
+                        ("same amount cut at random (control)", b20, "random"), ("vocalisation REMOVED, 20 dB", b20, "background"),
+                        ("vocalisation REMOVED, 30 dB (stricter)", b30, "background")]:
+        rows.append([lab] + [f"{tab.loc[(k, v), 'macro_f1']:.3f}" for k, _ in sysn])
+    rows.append(["chance level (20 dB / 30 dB)"] + [f"{b20.loc[(k, 'background'), 'chance_95']:.2f} / {b30.loc[(k, 'background'), 'chance_95']:.2f}"
+                                                   for k, _ in sysn])
+    d = pd.DataFrame(rows, columns=["audio given to the model"] + [n for _, n in sysn])
+    tabs["bg"] = table_png(d, os.path.join(T, "t_bg.png"), [3.4, 1.1, 1.3, 1.3], highlight_rows=[3, 4])
+
+    sw = pd.read_csv(os.path.join(SP, "swap_effects.csv"))
+    sw = sw[sw.effect == "swap effect: same - different"].set_index(["system", "arm"])
+    d = pd.DataFrame([[n] + [f"{sw.loc[(k, a), 'estimate']:+.3f} [{sw.loc[(k, a), 'ci_lo']:+.3f}, {sw.loc[(k, a), 'ci_hi']:+.3f}]"
+                             for a in ["m20", "m30"]] for k, n in sysn],
+                     columns=["model", "same-class minus other-class background, 20 dB", "same, 30 dB masks"])
+    tabs["swap"] = table_png(d, os.path.join(T, "t_swap.png"), [1.6, 2.6, 2.2], highlight_rows=[0])
+
+    c = pd.read_csv(os.path.join(SP, "speech_models_comparison.csv"))
+    rows = []
+    for h, lab in [("H1", "H1 accuracy (macro-F1)"), ("H2", "H2 (primary) vocalisation removed, 20 dB"),
+                   ("H3", "H3 vocalisation removed, 30 dB"), ("H4", "H4 background-swap effect")]:
+        row = [lab]
+        for n in ["Whisper-small FT", "WavLM Base+ FT"]:
+            r = c[(c.hypothesis == h) & (c.comparison == f"{n} - AST-FT ordinary")].iloc[0]
+            row += [f"{r.estimate:+.3f} [{r.ci_lo:+.3f}, {r.ci_hi:+.3f}]", r.verdict.replace("no detectable difference", "no difference")]
+        rows.append(row)
+    d = pd.DataFrame(rows, columns=["pre-registered test", "Whisper-small minus AST", "verdict", "WavLM Base+ minus AST", "verdict "])
+    tabs["speech"] = table_png(d, os.path.join(T, "t_speech.png"), [2.9, 1.9, 1.4, 1.9, 1.4], fontsize=10.5, highlight_rows=[1])
     return tabs
 
 
@@ -149,6 +180,7 @@ def slides(R, T, tabs):
                    "Source: website_holdout_recordings.csv."),
         dict(title="Model comparison (test = unseen recordings)", imgs=[tabs["models"]],
              bullets=["Handcrafted features about 0.45 F1; CNN from scratch 0.76 (0.79 with source-balanced sampling); fine-tuned AST up to 0.82",
+                      "All layers fine-tuned on the GPU: AST 0.816, Whisper-small 0.814, WavLM Base+ 0.587 (same protocol)",
                       "Frozen AST + LR (0.85) used 10 s inputs and about 4x more training clips: not a like-for-like comparison"],
              notes="Precision, recall and F1 are macro-averaged. CNN rows: clean GPU rerun, 3 seeds; precision not available (n/a). Source: metrics_summary.csv."),
         dict(title="Where the models go wrong", imgs=[os.path.join(rep, "G3_confusion_matrices.png")],
@@ -169,28 +201,39 @@ def slides(R, T, tabs):
         dict(title="Errors come from a few recordings", imgs=[tabs["err"]],
              bullets=["10% of recordings cause about 80% of all errors", "Per-clip confidence intervals are about 2x too narrow: report per recording"],
              notes="Error clustering is strong for every model. Source: error_clustering.csv."),
-        dict(title="What does the model listen to? (surprising result)", imgs=[os.path.join(HERE, "build", "background_probe.png"), tabs["bg"]],
+        dict(title="What does the model listen to? (cut the vocalisation out)", imgs=[os.path.join(HERE, "build", "background_probe.png"), tabs["bg"]],
              bullets=["Vocalisation alone keeps about 93% of the performance: models mainly listen to the sound",
-                      "With the vocalisation cut out, models still score about 2x chance from the leftover audio"],
-             notes="We cut the vocalisation out of each clip. Performance falls from 0.79 to 0.30, but 0.30 is still twice chance. "
-                   "Source: background_probe SUMMARY.md / Colab output."),
+                      "With the vocalisation cut out, every model still scores above chance from the leftover audio (less at 30 dB)"],
+             notes="We cut the vocalisation out of each clip. AST falls from 0.79 to 0.31, still about twice chance; at the stricter "
+                   "30 dB cut it is 0.20. Final numbers with corrected masks. Source: docs/results/speech_models (probe CSVs)."),
+        dict(title="Second test: swap the background", imgs=[tabs["swap"]],
+             bullets=["Paste each vocalisation onto another recording's background: same class vs different class (loudness matched)",
+                      "A foreign background lowers recall by about 0.05 (AST): real, but small",
+                      "Whisper reacts exactly like AST; WavLM's effect is not detectable"],
+             notes="If the model ignored the background, the background's class would not matter. It matters a little. "
+                   "Pre-registered in docs/PREREGISTRATION_SWAP_PROBE.md. Source: swap_effects.csv."),
         dict(title="Live demo: an unseen scream", imgs=[os.path.join(scr, "demo_cell7_0.png"), os.path.join(scr, "demo_cell11_1.png")],
              bullets=["CNN said crying; both fine-tuned AST models said screaming (raw softmax scores, not calibrated)"],
              notes="Optional: open professor_demo/LIVE_DL_DEMO_executed.ipynb."),
-        dict(title="Work in progress: next experiments (GPU)",
-             bullets=["Today's results are interim: ML baselines, a CNN from scratch and the AST transformer",
-                      "Next 1: background-swap training: does the model stop using the background? (code ready)",
-                      "Next 2: speech-pretrained Whisper and WavLM vs AST, with the same background probe",
-                      "Excluded: voc2vec and CLAP (likely trained on Nonspeech7k)",
-                      "Report and slides will be updated with these results"],
-             notes="Say that today's results are interim and what the next GPU experiments will test. Code for the background-swap "
-                   "experiment is already written and pre-registered; the speech-model comparison is next."),
+        dict(title="Does speech pretraining help? Whisper and WavLM vs AST", imgs=[tabs["speech"]],
+             bullets=["Same clips, budget and learning rate for all; 4 tests fixed in advance; college A100 server, 3 seeds each",
+                      "Whisper = AST in accuracy, but scores lower with the vocalisation removed (primary test supported)",
+                      "The swap test shows no difference, so the claim stays modest; WavLM is far less accurate under this budget"],
+             notes="Whisper matches AST (0.814 vs 0.816) and leans less on background-only cues at both cuts. The swap test disagrees. "
+                   "WavLM's lower background score comes with much lower accuracy, so it is not a different strategy. "
+                   "Excluded: voc2vec and CLAP (likely trained on Nonspeech7k). Source: speech_models_comparison.csv."),
+        dict(title="Next steps",
+             bullets=["Background-swap training: does the model stop using the background? (code ready, pre-registered)",
+                      "Tune each speech encoder's learning rate fairly on validation; try Whisper-medium and BEATs",
+                      "Per-class background analysis; a second dataset (VocalSound)"],
+             notes="Future work only; none of it changes today's results."),
         dict(title="Conclusions and limitations",
              bullets=["Website shift is real (about 6 macro-F1 points)",
                       "Sampling by recording helps consistently (CNN and AST); cross-source contrastive learning does not",
                       "Errors cluster by recording: report results per recording, not per clip",
                       "Models mainly listen to the vocalisation, but leftover audio still reveals the class",
-                      "Limits: one dataset, small training budget, the contrastive method is not new (applied under strict controls)"],
+                      "Whisper is as accurate as AST and leans a little less on the background; the swap test shows no difference",
+                      "Limits: one dataset, 3 seeds, small untuned training budget; the methods are not new (applied under strict controls)"],
              notes="Four findings and honest limits."),
     ]
 
@@ -217,7 +260,7 @@ def layout(sizes, x0, y0, aw, ah, gap):
 
 TITLE = "Recording Identity, Website Shift and What Deep Models Listen To"
 SUB = "Leakage-safe deep learning for human non-speech vocalisation recognition (Nonspeech7k)"
-WHO = ["Interim presentation: results as of 19 November 2026", "Harbani Kaur (1024030848)  |  Ina Sharma (1024030866)", "Submitted to: Ms. Arushi Madaan",
+WHO = ["Final presentation: results as of 29 November 2026", "Harbani Kaur (1024030848)  |  Ina Sharma (1024030866)", "Submitted to: Ms. Arushi Madaan",
        "Machine Learning Lab  |  Department of Computer Science and Engineering", "Thapar Institute of Engineering and Technology  |  2026-27"]
 
 

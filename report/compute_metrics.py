@@ -1,5 +1,6 @@
 """Accuracy, macro precision/recall/F1 per system on the source-disjoint test set, from saved test_predictions.csv.
-  python report/compute_metrics.py --runs ../results/v3/runs --out report/build"""
+  python report/compute_metrics.py --runs ../results/v3/runs --out report/build [--gpu-runs <server runs_k0_pc200>]
+--gpu-runs adds the systems trained on the GPU server with all layers fine-tuned (AST ordinary, Whisper-small, WavLM Base+)."""
 import argparse, glob, os, sys
 import numpy as np, pandas as pd
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -11,6 +12,9 @@ SYSTEMS = [("Spectral features + LR", "ml_spec_source_disjoint"), ("Structure fe
            ("AST frozen + linear head", "ast_frozen_source_disjoint_standard_s*"), ("AST fine-tuned: ordinary", "ast_ft_source_disjoint_standard_s*"),
            ("AST fine-tuned: source-balanced", "ast_ft_source_disjoint_source_s*"), ("AST fine-tuned: contrastive", "ast_ftsc_source_disjoint_standard_s*"),
            ("AST fine-tuned: combined", "ast_ftsc_source_disjoint_source_s*")]
+GPU_SYSTEMS = [("AST fine-tuned, all layers (GPU): ordinary", "ast_ft_source_disjoint_standard_s*"),
+               ("Whisper-small fine-tuned (GPU)", "whisper_ft_source_disjoint_standard_s*"),
+               ("WavLM Base+ fine-tuned (GPU)", "wavlm_ft_source_disjoint_standard_s*")]
 
 def prf(y, p):
     c = confusion(y, p, len(CLASSES)); tp = np.diag(c).astype(float)
@@ -19,11 +23,12 @@ def prf(y, p):
     f1 = np.divide(2 * prec * rec, prec + rec, out=np.zeros(len(tp)), where=(prec + rec) > 0)
     return tp.sum() / c.sum(), prec, rec, f1, c
 
-ap = argparse.ArgumentParser(); ap.add_argument("--runs", required=True); ap.add_argument("--out", required=True); a = ap.parse_args()
+ap = argparse.ArgumentParser(); ap.add_argument("--runs", required=True); ap.add_argument("--out", required=True)
+ap.add_argument("--gpu-runs", default=""); a = ap.parse_args()
 os.makedirs(a.out, exist_ok=True)
 rows, per = [], []
-for name, pat in SYSTEMS:
-    ds = sorted(glob.glob(os.path.join(a.runs, pat)))
+for name, pat, root in [(n, q, a.runs) for n, q in SYSTEMS] + ([(n, q, a.gpu_runs) for n, q in GPU_SYSTEMS] if a.gpu_runs else []):
+    ds = sorted(glob.glob(os.path.join(root, pat)))
     P = [pd.read_csv(os.path.join(d, "test_predictions.csv")) for d in ds if os.path.exists(os.path.join(d, "test_predictions.csv"))]
     if not P: continue
     m = [prf(t.y.values, t.pred.values) for t in P]

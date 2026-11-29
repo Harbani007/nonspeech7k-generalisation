@@ -99,21 +99,35 @@ def page_number(canvas, doc):
     canvas.restoreState()
 
 
-def background_figure(out):
-    """Bar chart of the Colab background-probe numbers (transcribed in docs/results/background_probe/SUMMARY.md)."""
-    systems = ["ordinary", "source-balanced", "contrastive", "combined"]
-    vals = {"full clip": [0.788, 0.797, 0.785, 0.784], "vocalisation only": [0.732, 0.741, 0.729, 0.744],
-            "random cut (control)": [0.671, 0.662, 0.657, 0.655], "vocalisation removed": [0.304, 0.265, 0.304, 0.277]}
-    fig, ax = plt.subplots(figsize=(7.5, 3.4))
+SPEECH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs", "results", "speech_models")
+PROBE_SYSTEMS = [("ast_ft_source_disjoint_standard", "AST\nordinary"), ("ast_ft_source_disjoint_source", "AST\nsource-bal."),
+                 ("ast_ftsc_source_disjoint_standard", "AST\ncontrastive"), ("ast_ftsc_source_disjoint_source", "AST\ncombined"),
+                 ("whisper_ft_source_disjoint_standard", "Whisper-\nsmall"), ("wavlm_ft_source_disjoint_standard", "WavLM\nBase+")]
+
+
+def probe_table(db):
+    """Edge-fixed background-probe results of the GPU server run (docs/results/speech_models)."""
+    return pd.read_csv(os.path.join(SPEECH, f"background_probe_db{db}_edgefix_results.csv")).set_index(["system", "variant"])
+
+
+def background_figure(out, db=20):
+    """Bar chart of the edge-fixed background probe for every fully fine-tuned GPU system (read from the result CSV)."""
+    d = probe_table(db)
+    names = {"full": "full clip", "foreground": "vocalisation only", "random": "random cut (control)",
+             "background": "vocalisation removed"}
+    fig, ax = plt.subplots(figsize=(8.2, 3.5))
     w = 0.2
-    for j, (k, v) in enumerate(vals.items()):
-        ax.bar([i + (j - 1.5) * w for i in range(4)], v, w, label=k)
-    ax.axhline(0.16, color="k", ls="--", lw=1, label="chance (95th percentile)")
-    ax.set_xticks(range(4), systems)
+    n = len(PROBE_SYSTEMS)
+    for j, (v, lab) in enumerate(names.items()):
+        ax.bar([i + (j - 1.5) * w for i in range(n)], [d.loc[(k, v), "macro_f1"] for k, _ in PROBE_SYSTEMS], w, label=lab)
+    ch = max(d.loc[(k, "background"), "chance_95"] for k, _ in PROBE_SYSTEMS)
+    ax.axhline(ch, color="k", ls="--", lw=1, label=f"chance (95th percentile, max {ch:.2f})")
+    ax.set_xticks(range(n), [lab for _, lab in PROBE_SYSTEMS], fontsize=8)
     ax.set_ylabel("macro-F1")
     ax.set_ylim(0, 1)
     ax.legend(fontsize=7.5, ncol=3, loc="upper center")
-    ax.set_title("Background probe, unseen recordings (645 clips, 20 dB cut, 3 seeds)", fontsize=10)
+    clips = int(d.loc[(PROBE_SYSTEMS[0][0], "full"), "test_clips"])
+    ax.set_title(f"Background probe, unseen recordings ({clips} clips, {db} dB cut, edge-fixed masks, 3 seeds)", fontsize=10)
     fig.savefig(out, dpi=200, bbox_inches="tight")
     plt.close(fig)
 
@@ -128,7 +142,12 @@ def main():
     rep, figs = os.path.join(R, "report"), os.path.join(R, "figures")
     global SCR
     SCR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "screens")
-    background_figure(os.path.join(B, "background_probe.png"))
+    background_figure(os.path.join(B, "background_probe.png"), 20)
+    background_figure(os.path.join(B, "background_probe_30db.png"), 30)
+    cmp_ = pd.read_csv(os.path.join(SPEECH, "speech_models_comparison.csv"))
+    swap = pd.read_csv(os.path.join(SPEECH, "swap_effects.csv"))
+    swap = swap[swap.effect == "swap effect: same - different"].set_index(["system", "arm"])
+    pb20, pb30 = probe_table(20), probe_table(30)
     from PIL import Image as PImage  # learning curves: 1 x 4 panels -> 2 x 2 so they are readable on A4
     im = PImage.open(os.path.join(rep, "G1_G2_learning_curves_ast_2x2.png"))
     w4, hh = im.size[0] // 4, im.size[1]
@@ -165,12 +184,17 @@ def main():
         "source-disjoint train/validation/test split. We compare logistic regression on handcrafted and pretrained features, "
         "a log-mel CNN trained from scratch and the Audio Spectrogram Transformer (AST), frozen and fine-tuned, in a "
         "pre-registered 2 x 2 experiment (source-balanced sampling x cross-source supervised contrastive loss) with three seeds, "
-        f"on a CPU and with full fine-tuning on a GPU. Fine-tuned AST reaches a macro-F1 of {f1['AST fine-tuned: combined']:.3f} "
+        "on a CPU and with full fine-tuning on a GPU, and finally two speech-pretrained encoders (Whisper-small and WavLM Base+) "
+        f"under the same protocol. Fine-tuned AST reaches a macro-F1 of {f1['AST fine-tuned: combined']:.3f} "
         f"(accuracy {M.set_index('system').accuracy['AST fine-tuned: combined']:.3f}) on recordings never seen in training. "
         "Holding out a whole website costs about 0.06 macro-F1. Source-balanced sampling helps modestly in two architectures "
         "(CNN +0.030, AST +0.035, both significant), the contrastive loss does not. Test errors cluster strongly by recording, so clip-level confidence "
         "intervals are about two times too narrow. Removing the vocalisation from a clip drops performance to about twice chance, "
-        "showing that the models mainly, but not only, listen to the vocalisation itself."), PageBreak()]
+        "and swapping in the background of another class's recording lowers recall by about 0.05, "
+        "showing that the models mainly, but not only, listen to the vocalisation itself. Whisper-small matches the fine-tuned "
+        "AST in accuracy and scores lower when only the background is left (pre-registered primary test supported), but it is "
+        "moved by a foreign background just as much as AST; WavLM Base+ is much less accurate under the same training budget."),
+          PageBreak()]
 
     # ---------------- 2. introduction ----------------
     s += [P("1. Introduction", H1),
@@ -196,7 +220,8 @@ def main():
                   "Train and compare traditional machine learning, a CNN and a pretrained/fine-tuned transformer (AST).",
                   "Test, under pre-registered rules, whether source-balanced sampling and a cross-source contrastive loss improve "
                   "accuracy on unseen recordings.",
-                  "Analyse what the trained models actually listen to (vocalisation versus background)."])
+                  "Analyse what the trained models actually listen to (vocalisation versus background).",
+                  "Compare speech-pretrained encoders (Whisper, WavLM) with the general-audio AST: accuracy and background reliance."])
 
     # ---------------- 3. problem statement ----------------
     s += [P("2. Problem Statement", H1),
@@ -219,7 +244,11 @@ def main():
         "(Kim et al., ICASSP 2024) and to bird sounds across recording conditions (Moummad et al., 2024).",
         "<b>Domain-adversarial training</b> (Ganin and Lempitsky, ICML 2015) removes domain information with a gradient-reversal layer.",
         "<b>Shortcut learning in audio</b>: SpurAudio (2026) shows that few-shot audio classifiers rely on background context "
-        "when foreground and background are recombined."])
+        "when foreground and background are recombined.",
+        "<b>Speech-pretrained encoders</b>: Whisper (Radford et al., ICML 2023) is trained on 680,000 hours of weakly labelled web "
+        "audio for speech recognition; WavLM (Chen et al., IEEE JSTSP 2022) is a self-supervised speech model. Earlier work found "
+        "speech encoders, Whisper in particular, strong on non-verbal vocalisations; our accuracy comparison is a replication on a "
+        "recording-disjoint split, not a discovery."])
     s += [P("<b>Limitations of existing work and our contribution.</b> We found no study of Nonspeech7k with recording-disjoint "
             "evaluation, quantified duplicate leakage, a controlled website-shift test or a foreground-removal analysis. The "
             "training methods we test are not new; our contribution is applying them under a leakage-safe, pre-registered "
@@ -278,7 +307,10 @@ def main():
         "trained (7.1 M trainable weights); on a Google Colab GPU all 12 layers were trained.",
         "<b>Source-aware variants</b> in a 2 x 2 design: (a) <i>source-balanced sampling</i>, which picks recordings uniformly, "
         "then a clip; (b) a <i>cross-source supervised contrastive loss</i>, whose positives are same-class clips from different "
-        "recordings (weight 0.5, temperature 0.1, fixed in advance)."])
+        "recordings (weight 0.5, temperature 0.1, fixed in advance).",
+        "<b>Speech-pretrained encoders</b> (pre-registered separately): the Whisper-small encoder (clip padded to 30 s as in "
+        "pretraining, the first 4 s of output frames averaged) and WavLM Base+ (4 s waveform), each with a new 7-class layer, "
+        "all transformer layers fine-tuned with exactly the AST protocol (same clips, budget, optimiser and learning rate, 3 seeds)."])
     s += [P("5.6 Training, testing and statistics", H2),
           P("Every AST condition used the same 1,355 training clips (up to 200 per class), the same initial weights, random "
             "stream and budget (4 epochs x 768 samples, batch 32, AdamW). The checkpoint with the best validation macro-F1 was "
@@ -291,7 +323,8 @@ def main():
     s += [P("6. Implementation", H1),
           P("<b>Language:</b> Python 3.13. <b>Platforms:</b> a CPU laptop (Intel i5-1135G7, 4 cores, 16 GB RAM, no GPU) for "
             "data processing, baselines and last-layer fine-tuning; Google Colab with an NVIDIA T4 GPU for full fine-tuning and "
-            "the background probe; Jupyter notebooks for the live demonstration. <b>Libraries:</b> PyTorch, Hugging Face "
+            "the first background probe; a college NVIDIA A100 server (40 GB partition, JupyterLab) for Whisper, WavLM and all "
+            "final probes; Jupyter notebooks for the live demonstration. <b>Libraries:</b> PyTorch, Hugging Face "
             "Transformers (AST checkpoint MIT/ast-finetuned-audioset-10-10-0.4593), scikit-learn, NumPy, pandas, SciPy, "
             "SoundFile, Matplotlib."),
           P("<b>Implementation steps:</b> (1) <font face='Courier'>sources.py</font> and <font face='Courier'>find_duplicates.py</font> "
@@ -299,8 +332,10 @@ def main():
             "(3) <font face='Courier'>ml_baselines.py</font> and <font face='Courier'>train_cnn.py</font> train the baselines; "
             "(4) <font face='Courier'>ast_finetune.py</font> trains AST in all conditions with per-step logging, checkpointing, "
             "resume and run locks; (5) <font face='Courier'>dl_report.py</font>, <font face='Courier'>error_clustering.py</font> "
-            "and <font face='Courier'>background_probe.py</font> compute the results. 23 unit tests check the source parsing, "
-            "the contrastive loss and the diagnostics."),
+            "and <font face='Courier'>background_probe.py</font> compute the results; (6) <font face='Courier'>ssl_finetune.py</font> "
+            "trains Whisper and WavLM, <font face='Courier'>swap_probe.py</font> runs the background-swap test and "
+            "<font face='Courier'>compare_models.py</font> applies the pre-registered decision rule. 51 unit tests check the source "
+            "parsing, the contrastive loss, the probes and the diagnostics."),
           P("<b>Key code 1: cross-source supervised contrastive loss.</b> Positives are same-class clips from different recordings; "
             "same-class clips from the same recording are excluded from both numerator and denominator.")]
     s += [Preformatted(
@@ -345,13 +380,16 @@ def main():
             rows[-1][3] = "n/a*"
     s += [table(rows, "Source-disjoint test set (1,160 clips, 300 recordings). Precision, recall and F1 are macro-averaged; "
                       "values are means over seeds (&plusmn; SD). *CNN rows: clean GPU rerun (3 seeds); recall = balanced accuracy, "
-                      "precision not available because the per-clip predictions remain on Colab.",
+                      "precision not available because the per-clip predictions remain on Colab. AST fine-tuned rows without "
+                      "'GPU' are the laptop runs (last layer); the three GPU rows had all layers fine-tuned on the A100 server.",
                 widths=[2.3 * inch, 0.5 * inch, 0.75 * inch, 0.75 * inch, 0.7 * inch, 1.0 * inch]),
           P("Pretrained AST features are far stronger than handcrafted features (macro-F1 0.85 versus 0.45-0.50). Fine-tuning "
             "AST with source-balanced sampling gives the best fine-tuned results (0.82). The logistic regression on frozen AST "
             "embeddings scores even higher (0.848), but it is not a like-for-like comparison: it uses 10 s inputs and the whole "
             "training partition (about 5,100 clips), whereas every fine-tuned condition uses 4 s inputs and 1,355 training clips. "
-            "With full fine-tuning of all 12 layers on the GPU, the four conditions reached 0.812-0.837 macro-F1.")]
+            "With full fine-tuning of all 12 layers on the GPU, the four conditions reached 0.812-0.837 macro-F1. Under the same "
+            "GPU protocol, Whisper-small matches the ordinary AST (0.814 versus 0.816), while WavLM Base+ reaches only 0.587 "
+            "and varies strongly between seeds (Section 7.6).")]
     s += [figure(os.path.join(rep, "G3_confusion_matrices.png"),
                  "Row-normalised confusion matrices on the source-disjoint test set (summed over 3 seeds).", max_h=4.5 * inch)]
     pc = PC[PC.system == "AST fine-tuned: combined"]
@@ -400,17 +438,64 @@ def main():
             f"intervals computed over clips are about two times too narrow ({best.ci_width_clip_bootstrap:.3f} versus "
             f"{best.ci_width_source_bootstrap:.3f} wide). Results on this dataset should therefore be reported with "
             f"recording-level uncertainty."),
-          P("7.5 What do the models listen to? (background probe)", H2),
-          P("Each test clip was modified in three ways: the vocalisation removed (all audio within 20 dB of the loudest moment), "
-            "only the vocalisation kept, and, as a control, the same amount of audio removed at a random position. The fine-tuned "
-            "models were then re-evaluated without retraining (645 eligible clips, 186 recordings, GPU models, 3 seeds)."),
-          figure(os.path.join(B, "background_probe.png"), "Background probe: macro-F1 of the four fully fine-tuned AST "
-                 "conditions on full, vocalisation-only, randomly cut and vocalisation-removed audio.", max_h=2.9 * inch),
-          P("The vocalisation alone keeps about 93% of the performance, and removing it costs about 0.5 macro-F1, far more than "
-            "removing the same amount elsewhere (about 0.13). The models therefore mainly listen to the vocalisation. "
-            "Surprisingly, the audio that remains after removing it still identifies the class at about twice chance "
-            "(0.27-0.30 versus at most 0.16) on unseen recordings, and a classifier trained only on that remaining audio reaches "
-            "0.39. Part of this may be faint traces of the vocalisation below the 20 dB threshold; a stricter 30 dB test is planned.")]
+          P("7.5 What do the models listen to? (background probe and background swap)", H2),
+          P("Each test clip was modified in three ways: the vocalisation removed (all audio within 20 dB of the loudest moment, "
+            "or within 30 dB for a stricter test), only the vocalisation kept, and, as a control, the same amount of audio removed "
+            "at a random position. The fine-tuned models were then re-evaluated without retraining "
+            f"({int(pb20.loc[(PROBE_SYSTEMS[0][0], 'full'), 'test_clips'])} eligible clips at 20 dB, "
+            f"{int(pb30.loc[(PROBE_SYSTEMS[0][0], 'full'), 'test_clips'])} at 30 dB, 3 seeds). These are the final numbers with "
+            "corrected masks: an earlier version leaked about 10 ms of vocalisation at the clip edges."),
+          figure(os.path.join(B, "background_probe.png"), "Background probe (20 dB): macro-F1 of the six fully fine-tuned GPU "
+                 "systems on full, vocalisation-only, randomly cut and vocalisation-removed audio.", max_h=2.9 * inch),
+          P("For AST, the vocalisation alone keeps about 93% of the performance, and removing it costs about 0.5 macro-F1, far "
+            "more than removing the same amount elsewhere (about 0.12). The models therefore mainly listen to the vocalisation. "
+            "The audio that remains still identifies the class above chance: "
+            f"{pb20.loc[('ast_ft_source_disjoint_standard', 'background'), 'macro_f1']:.2f} for the ordinary AST at 20 dB "
+            f"(chance at most {pb20.loc[('ast_ft_source_disjoint_standard', 'background'), 'chance_95']:.2f}) and "
+            f"{pb30.loc[('ast_ft_source_disjoint_standard', 'background'), 'macro_f1']:.2f} at the stricter 30 dB cut "
+            f"(chance {pb30.loc[('ast_ft_source_disjoint_standard', 'background'), 'chance_95']:.2f}); a classifier trained only "
+            f"on the remaining audio reaches {pb20.loc[('frozen-AST probe (train background)', 'background'), 'macro_f1']:.2f}. "
+            "The fall from 20 to 30 dB shows that part of the score is faint vocalisation residue, but not all of it."),
+          P("<b>Background swap (pre-registered).</b> As a second, independent test, the vocalisation of each test clip was "
+            "pasted onto the background of another test recording, either of the same class or of a different class, with the "
+            "loudness matched. If the model ignored the background, both would be recognised equally well. The ordinary AST "
+            "recognised the vocalisation better on a same-class background by "
+            f"{swap.loc[('ast_ft_source_disjoint_standard', 'm20'), 'estimate']:+.3f} macro-recall "
+            f"[{swap.loc[('ast_ft_source_disjoint_standard', 'm20'), 'ci_lo']:+.3f}, {swap.loc[('ast_ft_source_disjoint_standard', 'm20'), 'ci_hi']:+.3f}] "
+            f"(20 dB masks) and {swap.loc[('ast_ft_source_disjoint_standard', 'm30'), 'estimate']:+.3f} "
+            f"[{swap.loc[('ast_ft_source_disjoint_standard', 'm30'), 'ci_lo']:+.3f}, {swap.loc[('ast_ft_source_disjoint_standard', 'm30'), 'ci_hi']:+.3f}] "
+            "(30 dB): a real but small dependence on the background, below the 0.05 threshold we had set in advance for a "
+            "strong effect at both cuts.")]
+
+    # ---------------- 7.6 speech-pretrained encoders ----------------
+    def cmpv(h, sysname):
+        r = cmp_[(cmp_.hypothesis == h) & (cmp_.comparison == f"{sysname} - AST-FT ordinary")].iloc[0]
+        return f"{r.estimate:+.3f} [{r.ci_lo:+.3f}, {r.ci_hi:+.3f}]", r.verdict
+    s += [P("7.6 Does speech pretraining change what the model listens to? (Whisper and WavLM)", H2),
+          P("The question was decided before any run: compared with the general-audio AST, do models pretrained on human speech "
+            "rely less on the background? Four comparisons were pre-registered; a difference counts only if its 95% "
+            "recording-level interval excludes zero. All systems were trained and probed in the same server session.")]
+    rows = [["Pre-registered test", "Whisper-small minus AST", "WavLM Base+ minus AST"]]
+    for h, lab in [("H1", "H1 accuracy (macro-F1, all test clips)"), ("H2", "H2 (primary) macro-F1 with vocalisation removed, 20 dB"),
+                   ("H3", "H3 same, stricter 30 dB cut"), ("H4", "H4 background-swap effect (20 dB)")]:
+        row = [lab]
+        for sysname in ["Whisper-small FT", "WavLM Base+ FT"]:
+            v, verdict = cmpv(h, sysname)
+            row.append(f"{v}<br/><i>{verdict}</i>")
+        rows.append(row)
+    s += [table(rows, "Speech-pretrained encoders versus the fully fine-tuned AST (3 seeds each, paired differences, 95% "
+                      "recording-level bootstrap intervals). Negative H2-H4 values mean less reliance on the background.",
+                widths=[2.4 * inch, 1.9 * inch, 1.9 * inch]),
+          P("<b>Whisper-small</b> is as accurate as AST, on full clips and on vocalisation-only clips, yet when only the "
+            "background is left it scores about 0.06 lower at both cuts, and the share of its performance that survives without "
+            "the vocalisation is lower (0.31 versus 0.39). This is the clearest sign in the study that speech pretraining leans "
+            "less on the recording. The background-swap test does not confirm it: Whisper is moved by a foreign background "
+            "exactly as much as AST (+0.051 each). The two tests disagree, so the claim stays modest."),
+          P("<b>WavLM Base+</b> also scores lower without the vocalisation, but it is much less accurate overall (macro-F1 0.587; "
+            "seeds 0.535-0.660), and the share of performance it keeps without the vocalisation is not different from AST. Its "
+            "lower background score therefore reflects lower accuracy rather than a different listening strategy. Because every "
+            "model used the same untuned learning rate and a small training budget, this is a result of the protocol, not proof "
+            "that WavLM cannot learn the task.")]
 
     # ---------------- 9. conclusion ----------------
     s += [P("8. Conclusion", H1),
@@ -422,19 +507,20 @@ def main():
             "AST (+0.035), while the cross-source contrastive loss does not, and "
             "learned representations stay strongly organised by recording; (3) errors cluster by recording, so clip-level "
             "reporting overstates certainty about two-fold; (4) models mainly use the vocalisation, but the remaining audio still "
-            "carries class information. Together these give a more reliable picture of how well vocalisation classifiers "
+            "carries class information, and a foreign background lowers recall by about 0.05; (5) the speech-pretrained Whisper "
+            "encoder is as accurate as AST and relies somewhat less on background-only cues, although the background-swap test "
+            "shows no difference, while WavLM is much weaker under the same small training budget. Together these give a more reliable picture of how well vocalisation classifiers "
             "generalise than a single accuracy number on a random split.")]
 
     # ---------------- 10. future scope ----------------
     s += [P("9. Future Scope", H1)]
     s += bullets([
-        "Repeat the background probe with a stricter 30 dB cut and per-class analysis, to separate background context from "
-        "faint vocalisation traces.",
+        "Per-class analysis of the background probe, to separate class-specific background context from faint vocalisation traces.",
         "Background-swap training (already implemented and pre-registered): paste each vocalisation onto the background of "
         "another recording during training and test whether reliance on the background disappears without losing accuracy.",
-        "Compare speech-pretrained models (Whisper encoder, WavLM) with the general-audio AST under the same protocol and "
-        "background probe, to see which pretraining makes a model listen to the vocalisation itself. Models likely trained on "
-        "Nonspeech7k (voc2vec, CLAP) are excluded to avoid test leakage.",
+        "Tune the learning rate of each speech encoder on the validation set (fairly, for every model), and try larger models "
+        "(Whisper-medium, BEATs), to see whether WavLM's low accuracy and Whisper's lower background reliance hold. Models "
+        "likely trained on Nonspeech7k (voc2vec, CLAP) stay excluded to avoid test leakage.",
         "Train on the full training set and with longer schedules on a GPU, and tune the contrastive weight on the validation set.",
         "Test whether a recording-adversarial model (gradient reversal) removes recording identity and whether that helps.",
         "Cross-dataset evaluation (for example VocalSound) to check that the findings are not specific to Nonspeech7k.",
@@ -454,6 +540,9 @@ def main():
         "Moummad et al., domain-invariant representation learning of bird sounds, arXiv:2409.08589, 2024.",
         "Y. Ganin and V. Lempitsky, \"Unsupervised domain adaptation by backpropagation,\" in <i>Proc. ICML</i>, 2015.",
         "SpurAudio: A benchmark for studying shortcut learning in few-shot audio classification, arXiv:2605.13672, 2026.",
+        "A. Radford et al., \"Robust speech recognition via large-scale weak supervision,\" in <i>Proc. ICML</i>, 2023.",
+        "S. Chen et al., \"WavLM: Large-scale self-supervised pre-training for full stack speech processing,\" "
+        "<i>IEEE Journal of Selected Topics in Signal Processing</i>, 2022.",
         "B. Efron and R. J. Tibshirani, <i>An Introduction to the Bootstrap</i>. Chapman and Hall, 1993.",
         "PyTorch documentation, https://pytorch.org/docs; Hugging Face Transformers documentation, "
         "https://huggingface.co/docs/transformers; scikit-learn documentation, https://scikit-learn.org."]
@@ -463,11 +552,11 @@ def main():
     # ---------------- 12. appendix ----------------
     s += [PageBreak(), P("Appendix", H1),
           P("<b>A. Source code.</b> Complete code, tests, notebooks and result files: "
-            "https://github.com/Harbani007/nonspeech7k-generalisation (branch analysis/source-identity). Main files: "
+            "https://github.com/Harbani007/nonspeech7k-generalisation. Main files: "
             "sources.py, find_duplicates.py, dl_data.py, train_cnn.py, ast_finetune.py, dl_report.py, error_clustering.py, "
-            "background_probe.py; Colab notebook colab/NS7K_AST_GPU_COLAB.ipynb; demo notebooks in professor_demo/."),
-          P("<b>B. Reproduction.</b> Unit tests: <font face='Courier'>python -m unittest discover tests</font> (23 tests). "
-            "GPU experiments: see colab/README.md. All numbers in this report are read from result files in results/ and docs/results/."),
+            "background_probe.py, swap_probe.py, ssl_finetune.py, compare_models.py; server steps server/SPEECH_MODELS_RUN.md; Colab notebook colab/NS7K_AST_GPU_COLAB.ipynb; demo notebooks in professor_demo/."),
+          P("<b>B. Reproduction.</b> Unit tests: <font face='Courier'>python -m unittest discover tests</font> (51 tests). "
+            "GPU experiments: see colab/README.md and server/SPEECH_MODELS_RUN.md. All numbers in this report are read from result files in results/ and docs/results/."),
           P("<b>C. Screenshots of implementation and execution.</b> Images below are taken from the saved outputs of the "
             "executed notebooks (Google Colab and the local demo notebooks); text outputs are shown as console renderings of "
             "the saved cell output."),
