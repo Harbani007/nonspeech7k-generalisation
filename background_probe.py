@@ -43,6 +43,7 @@ from common import index_audio
 from dl_data import CLASSES
 from dl_metrics import grouped_bootstrap, metrics
 from features import load_mono
+from ssl_models import SSLScorer, ckpt_arch
 
 K = len(CLASSES)
 SR = 16000
@@ -117,6 +118,7 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--fg-db", type=float, default=20.0)
     ap.add_argument("--dilate-ms", type=float, default=50.0)
+    ap.add_argument("--edge-hold", action="store_true", help="hold the mask edge value at the clip ends (fixes a ~10 ms vocalisation leak at the clip start/end; default off = the behaviour of all results up to 19 Nov 2026)")
     ap.add_argument("--device", default="auto")
     ap.add_argument("--limit", type=int, default=0, help="debug: only the first N clips of each partition")
     ap.add_argument("--boot", type=int, default=2000)
@@ -142,7 +144,7 @@ def main():
     waves, fgfrac = {v: [] for v in VARIANTS}, []
     for f in info.filename.values:
         x = resample_poly(load_mono(idx[f])[0], 1, 2).astype(np.float32)
-        g, gr, frac = masks_for(x, a.fg_db, a.dilate_ms, rng)
+        g, gr, frac = masks_for(x, a.fg_db, a.dilate_ms, rng, edge_hold=a.edge_hold)
         fgfrac.append(frac)
         for v, w in make_variants(x, g, gr).items():
             waves[v].append(w.astype(np.float32))
@@ -172,6 +174,20 @@ def main():
             if not os.path.exists(os.path.join(d, "test_metrics.json")) or not os.path.exists(ck_path):
                 continue
             ck = torch.load(ck_path, weights_only=False, map_location="cpu")
+            if ckpt_arch(ck) != "ast":  # Whisper / WavLM checkpoint of ssl_finetune.py: raw waveform in
+                sc = SSLScorer(ck, dev)
+                system = pat.split("_s*")[0]
+                for v in VARIANTS:
+                    p = sc.probs([waves[v][i] for i in te])
+                    preds.setdefault((system, v), []).append(p.argmax(1))
+                    rows_pred.append(pd.DataFrame({"run": os.path.basename(d), "system": system, "variant": v,
+                                                   "filename": info.filename.values[te], "y": yte, "group": gte,
+                                                   "pred": p.argmax(1), "p_max": p.max(1)}))
+                print(f"{os.path.basename(d)} ({ck['arch']}) scored on {len(te)} test clips x {len(VARIANTS)} variants ({time.time() - t0:.0f}s)", flush=True)
+                del sc
+                if dev.type == "cuda":
+                    torch.cuda.empty_cache()
+                continue
             _, ast = load_ast()  # fresh pretrained weights for every checkpoint (ASTTop shares modules with ast)
             k = ck["freeze_k"]
             top = ASTTop(ast, k, K)

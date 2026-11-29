@@ -197,18 +197,26 @@ class Bank:
     def __init__(self, run_dirs, dev):
         import torch
         from ast_finetune import ASTTop, load_ast
+        from ssl_models import SSLScorer, ckpt_arch
         self.torch, self.dev = torch, dev
-        self.fe, self.base = load_ast()
-        self.base.to(dev).eval()
-        self.tops = []
+        self.fe = self.base = None
+        self.tops, self.ssl = [], {}  # tops: (run, freeze_k, module) for every checkpoint; ssl: run -> SSLScorer
         for d in run_dirs:
             ck = torch.load(os.path.join(d, "best.pt"), weights_only=False, map_location="cpu")
+            name = os.path.basename(d)
+            if ckpt_arch(ck) != "ast":  # Whisper / WavLM checkpoint of ssl_finetune.py: raw waveform in
+                self.ssl[name] = SSLScorer(ck, dev)
+                self.tops.append((name, ck["freeze_k"], self.ssl[name]))
+                continue
+            if self.base is None:
+                self.fe, self.base = load_ast()
+                self.base.to(dev).eval()
             _, a2 = load_ast()
             top = ASTTop(a2, ck["freeze_k"], K)
             top.load_state_dict(ck["state_dict"])
-            self.tops.append((os.path.basename(d), ck["freeze_k"], top.to(dev).eval()))
+            self.tops.append((name, ck["freeze_k"], top.to(dev).eval()))
             del a2
-        self.ks = sorted({k for _, k, _ in self.tops})
+        self.ks = sorted({k for n, k, _ in self.tops if n not in self.ssl})
 
     def fbank(self, waves):
         return self.fe(list(waves), sampling_rate=SR, return_tensors="np")["input_values"].astype(np.float32)
@@ -216,9 +224,11 @@ class Bank:
     def probs(self, waves):
         """dict run -> (n, K) probabilities."""
         torch = self.torch
+        out = {name: sc.probs(waves) for name, sc in self.ssl.items()}
+        if self.base is None:
+            return out
         from ast_finetune import embed
         x = torch.from_numpy(self.fbank(waves)).to(self.dev)
-        out = {}
         with torch.no_grad(), torch.autocast(self.dev.type, dtype=torch.float16, enabled=self.dev.type == "cuda"):
             h, done = embed(self.base, x), 0
             for k in self.ks:
@@ -226,7 +236,7 @@ class Bank:
                     h = layer(h, None)
                 done = k
                 for name, kk, top in self.tops:
-                    if kk == k:
+                    if kk == k and name not in self.ssl:
                         out[name] = torch.softmax(top.head(top.pooled(h).float()), 1).float().cpu().numpy()
         return out
 
