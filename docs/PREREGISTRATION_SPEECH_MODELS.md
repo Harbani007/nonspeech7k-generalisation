@@ -93,4 +93,11 @@ labelled as such. Any seed-level standard deviation is reported but not used for
    test audio cannot be excluded and cannot be measured here.
 
 ## Deviations
-(none yet)
+Recorded 29 Nov 2026, after the runs. None changes a hypothesis, metric, setting or the decision rule.
+1. Probe subset size: 643 eligible test clips at 20 dB (348 at 30 dB), not the 645 stated above. The 645 came from the earlier probe
+   without edge-held masks; holding the mask edge changes the foreground fraction of a few clips around the 5%/80% eligibility
+   bounds. Same masks for every system.
+2. Hardware: the A100 was a MIG 3g.40gb slice (40 GB). Batch 32 fitted (peak 21.1 GB Whisper, 9.1 GB WavLM), so no gradient
+   accumulation was needed and the protocol ran unchanged.
+3. Operational only: the 3-step timing check was rerun in the background with one log per model after a first attempt overlapped
+   in one log; its output folders were deleted and it produced no result. The main runs and analyses were each launched once.

@@ -1,0 +1,57 @@
+hypothesis,metric,system,comparison,estimate,ci_lo,ci_hi,verdict,note,ci_lo_holm,ci_hi_holm,verdict_holm
+H1,"macro-F1, all test clips",AST-FT ordinary,(level),0.8155415393209057,0.7667799972220986,0.8556588972584199,,,,,
+H1,"macro-F1, all test clips",Whisper-small FT,(level),0.8142448640125778,0.7510033720011895,0.8678463024628363,,,,,
+H1,"macro-F1, all test clips",WavLM Base+ FT,(level),0.5872872378230771,0.5281249581069455,0.6321670911034084,,,,,
+H1,"macro-F1, all test clips",Whisper-small FT,Whisper-small FT - AST-FT ordinary,-0.0012966753083278881,-0.03667566303594078,0.03316323789738226,no detectable difference,,-0.04068549514656615,0.03707297630200358,no detectable difference
+H1,"macro-F1, all test clips",WavLM Base+ FT,WavLM Base+ FT - AST-FT ordinary,-0.22825430149782855,-0.2757365741784074,-0.1877481175764053,difference detected,,-0.2810978085642218,-0.18102632945293762,difference detected
+H1b,"macro-F1, all test clips",WavLM Base+ FT,WavLM Base+ FT - Whisper-small FT,-0.22695762618950066,-0.2832538249190579,-0.17246396987217666,difference detected,,-0.28877719169909505,-0.16493098330403838,difference detected
+H2,"background-only macro-F1 (20 dB, edge-fixed)",AST-FT ordinary,(level),0.3052561567707663,0.258857279584622,0.3432939341771936,,643 eligible clips,,,
+H2,"background-only macro-F1 (20 dB, edge-fixed)",Whisper-small FT,(level),0.2463999705514731,0.19628073020474665,0.30186963810076944,,643 eligible clips,,,
+H2,"background-only macro-F1 (20 dB, edge-fixed)",WavLM Base+ FT,(level),0.17206307699173007,0.13588246843426594,0.20862511849137264,,643 eligible clips,,,
+H2,"background-only macro-F1 (20 dB, edge-fixed)",Whisper-small FT,Whisper-small FT - AST-FT ordinary,-0.05885618621929317,-0.09815602426493249,-0.007815032154500896,supported,643 eligible clips,-0.10351615363676903,-0.0002999662012242955,supported
+H2,"background-only macro-F1 (20 dB, edge-fixed)",WavLM Base+ FT,WavLM Base+ FT - AST-FT ordinary,-0.13319307977903622,-0.1697244363695854,-0.09101770324884982,supported,643 eligible clips,-0.17587453710166565,-0.08493994566311057,supported
+H2-sec,full-clip macro-F1 on the probe subset (20 dB),AST-FT ordinary,(level),0.7870379261275174,0.7200679220699399,0.8353751494448519,,643 eligible clips,,,
+H2-sec,full-clip macro-F1 on the probe subset (20 dB),Whisper-small FT,(level),0.7952122012291442,0.7182458015964293,0.8515977977521965,,643 eligible clips,,,
+H2-sec,full-clip macro-F1 on the probe subset (20 dB),WavLM Base+ FT,(level),0.5330718326685208,0.4516783074337043,0.5926883099167793,,643 eligible clips,,,
+H2-sec,full-clip macro-F1 on the probe subset (20 dB),Whisper-small FT,Whisper-small FT - AST-FT ordinary,0.008174275101626716,-0.027733719127659383,0.04298479230651782,no detectable difference,643 eligible clips,-0.03226434042996297,0.04842461513215982,no detectable difference
+H2-sec,full-clip macro-F1 on the probe subset (20 dB),WavLM Base+ FT,WavLM Base+ FT - AST-FT ordinary,-0.2539660934589967,-0.3136846972849906,-0.20656471017602873,difference detected,643 eligible clips,-0.32276922350952525,-0.20118935810986216,difference detected
+H2-sec,"foreground-only macro-F1 (20 dB, edge-fixed)",AST-FT ordinary,(level),0.7327885092603786,0.6663490765211272,0.7837411625236985,,643 eligible clips,,,
+H2-sec,"foreground-only macro-F1 (20 dB, edge-fixed)",Whisper-small FT,(level),0.7361275676800524,0.6570271539491408,0.7986673444442345,,643 eligible clips,,,
+H2-sec,"foreground-only macro-F1 (20 dB, edge-fixed)",WavLM Base+ FT,(level),0.4792444382410792,0.40472437743931394,0.5435958451326415,,643 eligible clips,,,
+H2-sec,"foreground-only macro-F1 (20 dB, edge-fixed)",Whisper-small FT,Whisper-small FT - AST-FT ordinary,0.003339058419673746,-0.03347835375256125,0.04150995297271033,no detectable difference,643 eligible clips,-0.040595915637006506,0.04672064826059027,no detectable difference
+H2-sec,"foreground-only macro-F1 (20 dB, edge-fixed)",WavLM Base+ FT,WavLM Base+ FT - AST-FT ordinary,-0.25354407101929943,-0.30524320147947964,-0.19797482082031964,difference detected,643 eligible clips,-0.3134864574347939,-0.19150887367339162,difference detected
+H2-sec,reliance ratio background/full macro-F1 (20 dB),AST-FT ordinary,(level),0.3878544433973161,0.33398233515255915,0.43771732248311157,,,,,
+H2-sec,reliance ratio background/full macro-F1 (20 dB),Whisper-small FT,(level),0.30985436361592217,0.24905018663123757,0.3875544358480761,,,,,
+H2-sec,reliance ratio background/full macro-F1 (20 dB),WavLM Base+ FT,(level),0.322776531129762,0.26868283959944333,0.39840309949579855,,,,,
+H2-sec,reliance ratio background/full macro-F1 (20 dB),Whisper-small FT,Whisper-small FT - AST-FT ordinary,-0.07800007978139395,-0.12820128459205948,-0.01282822628793285,difference detected,,-0.13490685510692205,-0.0022398046911470217,difference detected
+H2-sec,reliance ratio background/full macro-F1 (20 dB),WavLM Base+ FT,WavLM Base+ FT - AST-FT ordinary,-0.0650779122675541,-0.12178602753224053,0.00691602576650521,no detectable difference,,-0.1312526542663252,0.014236597918794468,no detectable difference
+H3,"background-only macro-F1 (30 dB, edge-fixed)",AST-FT ordinary,(level),0.19735308016532205,0.15443030913075462,0.2343280052692583,,348 eligible clips,,,
+H3,"background-only macro-F1 (30 dB, edge-fixed)",Whisper-small FT,(level),0.13987491602088908,0.09101267408287961,0.19639814035904235,,348 eligible clips,,,
+H3,"background-only macro-F1 (30 dB, edge-fixed)",WavLM Base+ FT,(level),0.11857511447919916,0.08616946993417612,0.15079511142331625,,348 eligible clips,,,
+H3,"background-only macro-F1 (30 dB, edge-fixed)",Whisper-small FT,Whisper-small FT - AST-FT ordinary,-0.057478164144432964,-0.09521843012829756,-0.009380963099925203,supported,348 eligible clips,-0.09896725401176104,-0.0045109043786885385,supported
+H3,"background-only macro-F1 (30 dB, edge-fixed)",WavLM Base+ FT,WavLM Base+ FT - AST-FT ordinary,-0.07877796568612289,-0.11339176328544365,-0.03728762341265481,supported,348 eligible clips,-0.11838617547509475,-0.03155481795842863,supported
+H3-sec,full-clip macro-F1 on the probe subset (30 dB),AST-FT ordinary,(level),0.7575994869117975,0.6690443589557575,0.8250223929435815,,348 eligible clips,,,
+H3-sec,full-clip macro-F1 on the probe subset (30 dB),Whisper-small FT,(level),0.7766047994325018,0.6781879862044855,0.8452591197283941,,348 eligible clips,,,
+H3-sec,full-clip macro-F1 on the probe subset (30 dB),WavLM Base+ FT,(level),0.49314187769221496,0.3995635599139939,0.5610272660373818,,348 eligible clips,,,
+H3-sec,full-clip macro-F1 on the probe subset (30 dB),Whisper-small FT,Whisper-small FT - AST-FT ordinary,0.019005312520704365,-0.026545142543080366,0.06576369861092946,no detectable difference,348 eligible clips,-0.03302877167083497,0.07228897331871198,no detectable difference
+H3-sec,full-clip macro-F1 on the probe subset (30 dB),WavLM Base+ FT,WavLM Base+ FT - AST-FT ordinary,-0.2644576092195825,-0.3431580013548201,-0.1911176217712899,difference detected,348 eligible clips,-0.3558275154423366,-0.17916523547720473,difference detected
+H3-sec,"foreground-only macro-F1 (30 dB, edge-fixed)",AST-FT ordinary,(level),0.7346757327957533,0.6445301840595811,0.8001387292070296,,348 eligible clips,,,
+H3-sec,"foreground-only macro-F1 (30 dB, edge-fixed)",Whisper-small FT,(level),0.7453074129415462,0.644789906640996,0.8201117247730667,,348 eligible clips,,,
+H3-sec,"foreground-only macro-F1 (30 dB, edge-fixed)",WavLM Base+ FT,(level),0.4983905721611012,0.4134350722666223,0.5683903454656091,,348 eligible clips,,,
+H3-sec,"foreground-only macro-F1 (30 dB, edge-fixed)",Whisper-small FT,Whisper-small FT - AST-FT ordinary,0.010631680145792965,-0.031911873790900366,0.05616379838187342,no detectable difference,348 eligible clips,-0.03645154742196159,0.06364900603750569,no detectable difference
+H3-sec,"foreground-only macro-F1 (30 dB, edge-fixed)",WavLM Base+ FT,WavLM Base+ FT - AST-FT ordinary,-0.23628516063465205,-0.2918665360843105,-0.1718296061597974,difference detected,348 eligible clips,-0.30171650654923005,-0.1605493181530477,difference detected
+H3-sec,reliance ratio background/full macro-F1 (30 dB),AST-FT ordinary,(level),0.26049790631431435,0.20512768751016622,0.3157328586921611,,,,,
+H3-sec,reliance ratio background/full macro-F1 (30 dB),Whisper-small FT,(level),0.18011080555142286,0.11750333986798765,0.2593000424462558,,,,,
+H3-sec,reliance ratio background/full macro-F1 (30 dB),WavLM Base+ FT,(level),0.2404482763339875,0.17742800634791908,0.32667550381130706,,,,,
+H3-sec,reliance ratio background/full macro-F1 (30 dB),Whisper-small FT,Whisper-small FT - AST-FT ordinary,-0.08038710076289149,-0.1328183642350193,-0.01487244035202336,difference detected,,-0.1381636500020722,-0.004002130878804326,difference detected
+H3-sec,reliance ratio background/full macro-F1 (30 dB),WavLM Base+ FT,WavLM Base+ FT - AST-FT ordinary,-0.02004962998032686,-0.08198238914860993,0.0626291168009739,no detectable difference,,-0.09134565548418597,0.07664723118878965,no detectable difference
+H4,swap effect delta (20 dB matched),AST-FT ordinary,(level),0.05086169706306998,0.02995055953236759,0.07701333702093305,,"same-class donor minus different-class donors, macro-recall",,,
+H4,swap effect delta (20 dB matched),Whisper-small FT,(level),0.05104993452056772,0.03250274832238992,0.07240148032728919,,"same-class donor minus different-class donors, macro-recall",,,
+H4,swap effect delta (20 dB matched),WavLM Base+ FT,(level),0.023718096265769928,-0.00546509797313465,0.053258917341009085,,"same-class donor minus different-class donors, macro-recall",,,
+H4,swap effect delta (20 dB matched),Whisper-small FT,Whisper-small FT - AST-FT ordinary,0.0001882374574977419,-0.023851796585013088,0.023134174585582985,no detectable difference,"same-class donor minus different-class donors, macro-recall",-0.026368161754522404,0.026180008045305826,no detectable difference
+H4,swap effect delta (20 dB matched),WavLM Base+ FT,WavLM Base+ FT - AST-FT ordinary,-0.02714360079730005,-0.059808804358934285,0.0012731526858888163,no detectable difference,"same-class donor minus different-class donors, macro-recall",-0.06643340458199026,0.004620034659512865,no detectable difference
+H4-sec,swap effect delta (30 dB matched),AST-FT ordinary,(level),0.030981376805175542,0.011376699171127184,0.05187190758315378,,"same-class donor minus different-class donors, macro-recall",,,
+H4-sec,swap effect delta (30 dB matched),Whisper-small FT,(level),0.014089178448446149,-0.00047059206729436744,0.02826273550106684,,"same-class donor minus different-class donors, macro-recall",,,
+H4-sec,swap effect delta (30 dB matched),WavLM Base+ FT,(level),0.012694466496907308,-0.014850981056951368,0.03892419098180343,,"same-class donor minus different-class donors, macro-recall",,,
+H4-sec,swap effect delta (30 dB matched),Whisper-small FT,Whisper-small FT - AST-FT ordinary,-0.016892198356729393,-0.03617091591740972,0.0025931730773661433,no detectable difference,"same-class donor minus different-class donors, macro-recall",-0.038932102672904,0.005199832777224529,no detectable difference
+H4-sec,swap effect delta (30 dB matched),WavLM Base+ FT,WavLM Base+ FT - AST-FT ordinary,-0.018286910308268234,-0.05050276572935773,0.01315277133634737,no detectable difference,"same-class donor minus different-class donors, macro-recall",-0.053881946035539,0.017101613996533885,no detectable difference
