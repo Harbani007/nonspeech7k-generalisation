@@ -9,3 +9,5 @@ matplotlib
 # transformers
 # only for rebuilding the PDF brief:
 # reportlab
+# only for the browser demo (demo_app.py):
+# gradio

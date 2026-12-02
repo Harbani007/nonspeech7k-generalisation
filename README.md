@@ -77,6 +77,27 @@ Add `--embeddings` to `run_all.py` for AST/CLAP (needs `torch` and `transformers
 | `figures/4_per_class.png` | per-class F1 on unseen recordings |
 | `figures/5_class_profile.png` | what the structure features see in each class |
 
+## Classifying your own audio
+
+Trained checkpoints (`best.pt` from `train_cnn.py`, `ast_finetune.py` or `ssl_finetune.py`) can classify any audio
+file, at any sample rate and channel count. The model type is read from the checkpoint.
+
+```bash
+# one or more files or folders; --ckpt takes a best.pt or its run folder, repeat it for an ensemble
+python predict.py --ckpt ../results/v3/runs/ast_ft_source_disjoint_standard_s0 clip.wav my_clips/ --out preds.csv
+
+# long recordings: classify 4 s windows every 2 s (a timeline of what was heard where)
+python predict.py --ckpt runA --ckpt runB recording.flac --window 4 --hop 2
+
+# browser demo: upload or record a sound, compare models, see a timeline for long inputs (pip install gradio)
+python demo_app.py --runs ../results/v3/runs
+```
+
+The CSV has one row per file (or window) and model, plus an `ensemble` row (mean of the models' scores) when
+several checkpoints are given, with every class score. Inputs that are near-silent, very short, or longer than the 4 s
+the models saw in training are flagged. Two limits apply to every prediction. The scores are raw softmax outputs, not
+calibrated probabilities. And the models know only the 7 classes, so speech, music or silence still gets one of them.
+
 ## Limitations
 
 - Nothing has been run on the real data, and the embedding code is untested.
